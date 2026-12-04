@@ -1,0 +1,147 @@
+# =====================================================================
+#  MARKET ALERTS — ta configuration
+#  C'est le SEUL fichier que tu as besoin de modifier.
+#  Règle : garde bien les espaces au début des lignes (indentation).
+# =====================================================================
+
+timezone: Europe/Paris
+
+# ---------------------------------------------------------------------
+# Heures calmes : les alertes arrivent quand même, mais SANS son.
+# Les alertes "CRITIQUES" sonnent toujours.
+# ---------------------------------------------------------------------
+quiet_hours:
+  start: 0     # minuit
+  end: 7       # 7h du matin
+
+# ---------------------------------------------------------------------
+# Briefing du matin (agenda du jour + flux ETF de la veille)
+# et aperçu de la semaine le dimanche soir.
+# ---------------------------------------------------------------------
+briefing:
+  enabled: true
+  daily_hour: 8          # 8h chaque jour
+  weekly_day: sunday     # aperçu de la semaine
+  weekly_hour: 19
+
+# ---------------------------------------------------------------------
+# 1) AGENDA MACRO (source : calendrier ForexFactory)
+# ---------------------------------------------------------------------
+macro:
+  enabled: true
+  countries: [USD]               # ajoute EUR, CNY, JPY, GBP... si tu veux
+  impacts: [High]                # High = rouge ; ajoute Medium pour plus d'events
+  remind_evening_before: true    # rappel la veille au soir
+  evening_hour: 20
+  remind_minutes_before: 30      # rappel avant publication
+  # Ces events sont TOUJOURS signalés (même si filtrés ci-dessus)
+  # et arrivent en mode CRITIQUE (avec son, même la nuit).
+  critical_events:
+    - FOMC Statement
+    - FOMC Press Conference
+    - Federal Funds Rate
+    - Fed Chair
+    - CPI
+    - PCE
+    - Non-Farm
+    - Unemployment Rate
+    - GDP
+
+# ---------------------------------------------------------------------
+# 2) FLUX ETF SPOT (source : Farside, en millions de dollars)
+# ---------------------------------------------------------------------
+etf:
+  enabled: true
+  assets: [BTC, ETH]
+  # Au-delà de ce flux net quotidien (en M$, entrée OU sortie),
+  # le récap devient une ALERTE.
+  alert_threshold_musd:
+    BTC: 500
+    ETH: 150
+  # Alerte aussi si le flux du jour s'écarte de plus de X écarts-types
+  # de la moyenne des 30 dernières séances.
+  alert_zscore: 2.0
+  # Alerte si N séances consécutives dans le même sens.
+  alert_streak_days: 5
+
+# ---------------------------------------------------------------------
+# 3) NEWS FILTRÉES
+# ---------------------------------------------------------------------
+news:
+  enabled: true
+  # Note d'importance minimale pour recevoir une news (1 à 10).
+  # 8 = seulement ce qui peut faire bouger le marché.
+  min_score: 8
+  max_per_run: 4                  # anti-spam
+  max_age_hours: 3                # ignore les news plus vieilles
+
+  # --- TES SUJETS : ce que tu choisis de suivre ---
+  # Chaque ligne = une recherche Google News surveillée en permanence.
+  # Ajoute/supprime librement (mots en anglais = plus de résultats).
+  my_topics:
+    - "Strait of Hormuz"
+    - "Iran United States"
+    - "Federal Reserve Warsh"
+    - "bitcoin ETF"
+    - "MicroStrategy OR Strategy MSTR bitcoin"
+    - "Hyperliquid"
+    - "stablecoin regulation"
+
+  # --- TES SUIVIS "TOUJOURS ENVOYER" ---
+  # Toutes les news sur ces sujets t'arrivent, quelle que soit leur importance
+  # (pas de note, pas de filtre ; seuls les doublons sont écartés).
+  # Tu peux aussi les gérer depuis Telegram : /suivre, /retirer, /liste
+  # (ceux-là sont rangés dans le fichier watchlist.yaml).
+  always_send: []
+  always_max_per_topic: 3         # max de news par suivi et par passage
+
+  # Si un de ces mots apparaît dans un titre, la news monte d'office
+  # au rang CRITIQUE (le filet de sécurité "ce que j'aurais oublié").
+  critical_keywords:
+    - emergency rate
+    - emergency meeting
+    - surprise cut
+    - surprise hike
+    - exchange hack
+    - exploit
+    - halts withdrawals
+    - suspends withdrawals
+    - depeg
+    - bankruptcy
+    - declares war
+    - military strike
+    - circuit breaker
+    - flash crash
+
+  # Mots à ignorer (pubs, prédictions de prix sans fond...)
+  mute_keywords:
+    - price prediction
+    - sponsored
+    - "top 5"
+    - "top 10"
+    - meme coin
+
+  # Sources générales surveillées (flux RSS)
+  feeds:
+    - {name: "Fed",          url: "https://www.federalreserve.gov/feeds/press_all.xml"}
+    - {name: "BCE",          url: "https://www.ecb.europa.eu/rss/press.html"}
+    - {name: "SEC",          url: "https://www.sec.gov/news/pressreleases.rss"}
+    - {name: "CoinDesk",     url: "https://www.coindesk.com/arc/outboundfeeds/rss/"}
+    - {name: "The Block",    url: "https://www.theblock.co/rss.xml"}
+    - {name: "Cointelegraph", url: "https://cointelegraph.com/rss"}
+    - {name: "Decrypt",      url: "https://decrypt.co/feed"}
+    - {name: "FXStreet",     url: "https://www.fxstreet.com/rss/news"}
+
+# ---------------------------------------------------------------------
+# Tri intelligent des news par IA (optionnel mais fortement conseillé).
+# Actif seulement si le secret ANTHROPIC_API_KEY existe sur GitHub.
+# Sans clé : tri par mots-clés (plus bruyant).
+# ---------------------------------------------------------------------
+ai:
+  model: claude-haiku-5-5
+  # Ton profil, pour que l'IA juge ce qui compte POUR TOI.
+  trader_profile: >
+    Trader crypto swing (positions de 3 à 10 jours, surtout BTC, aussi ETH/SOL),
+    décisions en Daily/H4/H1. Suit de près : Fed/FOMC, inflation US, liquidité,
+    flux ETF, levier (open interest, funding, liquidations), géopolitique
+    (Moyen-Orient, détroit d'Ormuz), régulation crypto, Strategy/MSTR.
