@@ -65,6 +65,20 @@ etf:
   alert_streak_days: 5
 
 # ---------------------------------------------------------------------
+# 2 bis) RÉVEIL DE VIEUX BTC (lecture directe de la blockchain)
+# Alerte quand des coins dormants depuis l'ère Satoshi (2009-2011)
+# ou l'ère OG (2012-2016) sont dépensés en volume sur une courte période.
+# Seuils provisoires : à recalibrer avec plusieurs semaines d'historique.
+# ---------------------------------------------------------------------
+oldcoins:
+  enabled: true
+  window_hours: 6          # fenêtre glissante
+  threshold_btc:
+    satoshi: 200           # alerte (avec son) au-delà de 200 BTC en 6 h
+    og: 1000               # alerte au-delà de 1000 BTC en 6 h
+  cooldown_hours: 6        # pas de nouvelle alerte avant 6 h, sauf si le volume double
+
+# ---------------------------------------------------------------------
 # 3) NEWS FILTRÉES
 # ---------------------------------------------------------------------
 news:

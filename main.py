@@ -1,4 +1,4 @@
-"""Market Alerts — lancé toutes les 10 minutes par GitHub Actions.
+"""Market Alerts — lancé toutes les 5 minutes par GitHub Actions.
 
 Usage :
     python main.py           passage normal
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-import commands, etf, macro, news, telegram
+import commands, etf, macro, news, oldcoins, telegram
 from utils import esc, fmt_day, now_local, set_tz
 
 ROOT = Path(__file__).parent
@@ -71,6 +71,9 @@ def briefings(state: dict, cfg: dict) -> None:
             etf_lines = etf.briefing_lines(state)
             if etf_lines:
                 lines += ["", "<b>Derniers flux ETF</b>"] + etf_lines
+        oc = oldcoins.briefing_line(state) if cfg.get("oldcoins", {}).get("enabled", True) else None
+        if oc:
+            lines += ["", oc]
         telegram.send("\n".join(lines))
         st["daily"] = now.date().isoformat()
 
@@ -108,6 +111,8 @@ def main() -> None:
         guarded("macro", "Agenda macro (ForexFactory)", state, lambda: macro.run(state, cfg["macro"]))
     if cfg.get("etf", {}).get("enabled", True):
         guarded("etf", "Flux ETF (Farside)", state, lambda: etf.run(state, cfg["etf"]))
+    if cfg.get("oldcoins", {}).get("enabled", True):
+        guarded("oldcoins", "Vieux BTC (blockchain)", state, lambda: oldcoins.run(state, cfg.get("oldcoins", {})))
     # commandes envoyées au bot depuis ton téléphone (/suivre, /retirer, /liste)
     try:
         commands.process(state, WATCHLIST)

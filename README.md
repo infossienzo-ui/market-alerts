@@ -7,6 +7,7 @@ Un bot Telegram qui t'envoie sur ton téléphone :
 | **Agenda macro** | La veille à 20 h, puis ~30 min avant la publication | 🚨 Dans 30 min (14:30) — 🔴 CPI m/m, consensus 0,3 %, précédent 0,2 % |
 | **Flux ETF BTC/ETH** | Dès que Farside publie la séance | 🟢 ETF BTC : +812 M$, moy. 30 séances +52 M$, écart +2,7σ, cumul 5 j… |
 | **News filtrées** | En continu (toutes les 5 min) | 🚨 CRITIQUE · un exchange suspend les retraits après un hack |
+| **Vieux BTC** | Dès qu'un seuil est franchi (lecture de chaque bloc) | 🚨 Réveil de vieux BTC — ère Satoshi : 400 BTC sur 6 h, 8 récompenses de 50 BTC, schéma identique → probablement un seul acteur |
 | **Briefing** | Chaque matin à 8 h + dimanche 19 h (semaine à venir) | Agenda du jour + derniers flux ETF |
 
 - 🔴 = **critique** : ça sonne toujours, même la nuit.
@@ -76,6 +77,21 @@ Sans clé, les news sont triées par **mots-clés**, ce qui laisse passer du bru
 3. **API Keys → Create Key**, copie la clé et ajoute-la en secret `ANTHROPIC_API_KEY` (étape 4).
 
 Le modèle utilisé est le plus économique (Haiku). Le coût dépend du volume de news ; surveille-le la première semaine dans la console.
+
+---
+
+## Réveil de vieux BTC
+
+À chaque passage, l'outil lit les nouveaux blocs Bitcoin et repère les coins qui dormaient depuis :
+- **l'ère Satoshi (2009-2011)** : alerte 🚨 **avec son** au-delà de **200 BTC en 6 h** ;
+- **l'ère OG (2012-2016)** : alerte 🟠 au-delà de **1 000 BTC en 6 h**.
+
+L'alerte indique s'il s'agit probablement d'**un seul acteur** (récompenses de minage de 50 BTC, transactions de forme identique). Une nouvelle alerte n'est envoyée que 6 h plus tard, ou plus tôt si le volume double. Le briefing du matin donne aussi le total des 24 dernières heures.
+
+- **Testé sur la vague du 3-5 décembre 2026** : le seuil Satoshi aurait sonné le 3/12 à 06:50 (heure de Paris), environ 2 jours avant le krach du 5/12.
+- **Seuils provisoires** : à recalibrer après quelques semaines (section `oldcoins` de `config.yaml`).
+- **Limites** : des coins qui bougent ne sont pas forcément vendus (migration de sécurité, réorganisation interne). Le suivi des destinations (exchange, desk OTC) n'est pas encore fait. Le volet OG est un minimum : une partie des coins 2013-2016 n'est pas repérable par ce filtre rapide.
+- **Sources** : mempool.space, avec Blockstream en secours, sans clé ni coût.
 
 ---
 
