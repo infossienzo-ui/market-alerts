@@ -100,6 +100,7 @@ news:
     - "MicroStrategy OR Strategy MSTR bitcoin"
     - "Hyperliquid"
     - "stablecoin regulation"
+    - "US inflation OR jobs report OR Treasury yields"
 
   # --- TES SUIVIS "TOUJOURS ENVOYER" ---
   # Toutes les news sur ces sujets t'arrivent, quelle que soit leur importance
@@ -144,7 +145,7 @@ news:
     - {name: "The Block",    url: "https://www.theblock.co/rss.xml"}
     - {name: "Cointelegraph", url: "https://cointelegraph.com/rss"}
     - {name: "Decrypt",      url: "https://decrypt.co/feed"}
-    - {name: "FXStreet",     url: "https://www.fxstreet.com/rss/news"}
+    - {name: "CNBC Économie", url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258"}
 
 # ---------------------------------------------------------------------
 # Tri intelligent des news par IA (optionnel mais fortement conseillé).
