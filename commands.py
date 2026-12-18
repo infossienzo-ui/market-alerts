@@ -13,6 +13,7 @@ from pathlib import Path
 import requests
 import yaml
 
+import learning
 import telegram
 from utils import esc
 
@@ -20,7 +21,8 @@ AIDE = (
     "🤖 <b>Commandes</b>\n"
     "/suivre <i>sujet</i> : je t'envoie TOUTES les news sur ce sujet, sans filtre\n"
     "/retirer <i>sujet</i> ou /retirer <i>numéro</i>\n"
-    "/liste : tes suivis actuels\n\n"
+    "/liste : tes suivis actuels\n"
+    "/themes : ce que l'outil a appris (quels thèmes font bouger le marché)\n\n"
     "Exemples :\n/suivre Hyperliquid HYPE\n/suivre \"Michael Saylor\"\n/suivre Tether OR USDT\n\n"
     "<i>Réponse sous 5 à 10 min environ (rythme des passages).</i>"
 )
@@ -89,6 +91,8 @@ def process(state: dict, path: Path) -> bool:
                 telegram.send(f"Introuvable. {_liste(items)}")
         elif cmd == "/liste":
             telegram.send(_liste(items))
+        elif cmd == "/themes":
+            telegram.send(learning.report(state))
         else:
             telegram.send(AIDE)
     if changed:

@@ -77,11 +77,34 @@ def analyse(rows: list[dict], idx: int) -> dict:
             break
         streak += 1
     last5 = [r["total"] for r in rows[max(0, idx - 4): idx + 1] if r["total"] is not None]
-    return {"mean30": mean, "sd30": sd, "z": z, "streak": streak, "sign": sign, "sum5": sum(last5)}
+    # repères lisibles : taille d'un jour "normal" et dernier jour aussi fort dans le même sens
+    typical = statistics.median([abs(x) for x in hist]) if hist else 0.0
+    mult = abs(today["total"]) / typical if typical else 0.0
+    since, back = None, 0
+    for r in reversed(rows[:idx]):
+        if r["total"] is None:
+            continue
+        back += 1
+        if sign and r["total"] * sign >= abs(today["total"]):
+            since = r["date"]
+            break
+    return {"mean30": mean, "sd30": sd, "z": z, "streak": streak, "sign": sign, "sum5": sum(last5),
+            "typical": typical, "mult": mult, "since": since, "back": back}
 
 
-def _z(z: float) -> str:
-    return f"{z:+.1f}σ".replace(".", ",")
+def _x(m: float) -> str:
+    return f"×{m:.1f}".replace(".", ",")
+
+
+def _record(a: dict) -> str | None:
+    """« Plus forte entrée depuis le … » si c'est rare (au moins 10 séances)."""
+    if not a["sign"] or a["back"] < 10:
+        return None
+    sens = "entrée" if a["sign"] > 0 else "sortie"
+    if a["since"] is None:
+        return f"Plus forte {sens} de tout l'historique disponible"
+    d = datetime.fromisoformat(a["since"])
+    return f"Plus forte {sens} depuis le {d:%d/%m/%Y} ({a['back']} séances)"
 
 
 def format_msg(asset: str, row: dict, a: dict, alert_reasons: list[str], partial: bool) -> str:
@@ -90,7 +113,10 @@ def format_msg(asset: str, row: dict, a: dict, alert_reasons: list[str], partial
     head = "🚨 " if alert_reasons else ""
     lines = [f"{head}{icon} <b>ETF {asset} — {d:%d/%m}</b> : <b>{fmt_musd(row['total'])}</b>"
              + (" <i>(partiel)</i>" if partial else "")]
-    lines.append(f"Moy. 30 séances {fmt_musd(a['mean30'])} · écart {_z(a['z'])} · cumul 5 j {fmt_musd(a['sum5'])}")
+    lines.append(f"Un jour normal ≈ ±{a['typical']:.0f} M$ → aujourd'hui <b>{_x(a['mult'])}</b> · cumul 5 j {fmt_musd(a['sum5'])}")
+    rec = _record(a)
+    if rec:
+        lines.append(rec)
     if a["streak"] >= 2:
         sens = "d'entrées" if a["sign"] > 0 else "de sorties"
         lines.append(f"{a['streak']} séances {sens} d'affilée")
@@ -134,7 +160,7 @@ def run(state: dict, cfg: dict) -> None:
         if thr and abs(row["total"]) >= thr:
             reasons.append(f"flux au-delà de ±{thr} M$")
         if a["sd30"] and abs(a["z"]) >= cfg.get("alert_zscore", 2.0):
-            reasons.append(f"flux inhabituel ({_z(a['z'])})")
+            reasons.append(f"flux exceptionnel ({_x(a['mult'])} un jour normal)")
         if a["streak"] >= cfg.get("alert_streak_days", 5):
             reasons.append(f"{a['streak']} séances dans le même sens")
         telegram.send(format_msg(asset, row, a, reasons, partial), critical=False)

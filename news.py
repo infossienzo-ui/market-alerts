@@ -1,4 +1,6 @@
-"""News filtrées : flux RSS + recherches Google News sur tes sujets, notées par l'IA."""
+"""News filtrées : flux RSS + recherches Google News, notées par l'IA,
+corrigées par ce que l'outil apprend de la réaction du marché (learning.py),
+et limitées par un quota quotidien."""
 from __future__ import annotations
 
 import calendar
@@ -7,22 +9,35 @@ import json
 import os
 import re
 import time
+from collections import Counter
 from urllib.parse import quote_plus
 
 import feedparser
 import requests
 
+import learning
 import telegram
-from utils import esc, http_get, jaccard, key_of, norm_title
+from utils import esc, http_get, jaccard, key_of, norm_title, now_local
 
 GNEWS = "https://news.google.com/rss/search?q={q}+when:1d&hl=en-US&gl=US&ceid=US:en"
-OFFICIAL = {"Fed", "BCE", "SEC"}
+OFFICIAL = {"BCE", "SEC"}
 SEC_HEADERS = {"User-Agent": "market-alerts personal tool contact@example.com"}
+
+RUBRIC = """BARÈME STRICT (note l'impact probable sur BTC et les actifs risqués dans les 1 à 10 prochains jours) :
+10 = choc systémique : décision Fed hors calendrier, guerre ouverte entre grandes puissances, faillite ou hack majeur (> 500 M$) d'un acteur central, effondrement d'un stablecoin majeur. Quelques fois PAR AN.
+9 = fait nouveau qui change le scénario de la semaine : chiffre macro très loin du consensus, décision réglementaire US majeure, retournement majeur dans le financement de l'IA (data centers annulés, Nvidia/hyperscalers qui coupent leurs dépenses), flux ou ventes géantes. Environ 1 PAR SEMAINE.
+8 = information nouvelle et utile pour un trader BTC aujourd'hui. Quelques-unes PAR JOUR au maximum.
+5-7 = intéressant mais pas décisif. 1-4 = bruit : opinion, prédiction de prix, promotion, analyse sans fait nouveau.
+0 = répète une info déjà envoyée ou déjà présente plus haut dans la liste.
+
+RÈGLES :
+- Une histoire qui dure depuis des jours (ex. tensions Iran / détroit d'Ormuz, guerre commerciale) : les mises à jour, déclarations et menaces valent 5 au plus. 8+ uniquement pour un fait nouveau majeur aux effets directs sur les marchés mondiaux (fermeture effective du détroit, frappe sur des infrastructures pétrolières majeures, entrée en guerre d'une grande puissance).
+- Écosystème de l'IA : il pèse sur le Nasdaq et donc sur BTC. Compte : financement des data centers et des « neoclouds », dépenses d'investissement des hyperscalers, résultats ou prévisions de Nvidia, levées de fonds ou difficultés d'OpenAI / Anthropic / xAI, restrictions sur les puces. Ne compte PAS : lancements de produits, nouveaux modèles, annonces marketing.
+- Sois avare : en cas de doute entre deux notes, prends la plus basse."""
 
 
 # ---------------------------------------------------------------- collecte
 def collect(cfg: dict, always: list[str] | None = None) -> tuple[list[dict], int, int]:
-    # (nom, url, sujet choisi ?, suivi "toujours envoyer" ?)
     sources = [(f["name"], f["url"], False, None) for f in cfg.get("feeds", [])]
     sources += [(f"Sujet : {t}", GNEWS.format(q=quote_plus(t)), True, None) for t in cfg.get("my_topics", [])]
     sources += [(f"Suivi : {t}", GNEWS.format(q=quote_plus(t)), True, t) for t in (always or [])]
@@ -47,15 +62,8 @@ def collect(cfg: dict, always: list[str] | None = None) -> tuple[list[dict], int
             if time.time() - ts > max_age:
                 continue
             items.append({
-                "title": title,
-                "link": e.get("link", ""),
-                "source": name,
-                "topic": is_topic,
-                "official": name in OFFICIAL,
-                "ts": ts,
-                "always": always_q,
-                # clé séparée pour les suivis : une news déjà jugée "pas importante"
-                # ailleurs est quand même envoyée si elle touche un de tes suivis
+                "title": title, "link": e.get("link", ""), "source": name,
+                "topic": is_topic, "official": name in OFFICIAL, "ts": ts, "always": always_q,
                 "key": key_of("always", always_q.lower(), norm_title(title)) if always_q
                        else key_of(norm_title(title)),
             })
@@ -63,67 +71,63 @@ def collect(cfg: dict, always: list[str] | None = None) -> tuple[list[dict], int
 
 
 # ---------------------------------------------------------------- notation
-def _keyword_score(it: dict, cfg: dict) -> int:
-    """Notation de secours, sans IA."""
-    t = it["title"].lower()
-    score = 5
-    if it["topic"]:
-        score += 2
-    if it["official"]:
-        score += 2
-    strong = ["fomc", "rate decision", "interest rate", "cuts rates", "raises rates", "holds rates",
-              "approves", "rejects", "lawsuit", "sanction", "tariff", "inflation", "cpi", "pce",
-              "payrolls", "liquidat", "etf", "attack", "missile", "ceasefire", "hormuz", "default",
-              "record outflow", "record inflow", "all-time high", "plunge", "surge", "crash"]
-    score += min(3, sum(1 for w in strong if w in t))
-    return min(score, 9)
-
-
-def _ai_score(items: list[dict], cfg_ai: dict, recent_sent: list[str]) -> dict[str, dict] | None:
+def _ai_score(items: list[dict], cfg_ai: dict, recent_sent: list[str], themes: str) -> dict[str, dict] | None:
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    if not key or not items:
+    if not key:
+        print("News: pas de clé ANTHROPIC_API_KEY, tri de secours")
         return None
+    if not items:
+        return {}
     listing = "\n".join(f'{i}. [{it["source"]}] {it["title"]}' for i, it in enumerate(items))
-    already = "\n".join(f"- {t}" for t in recent_sent[-25:]) or "(rien)"
+    already = "\n".join(f"- {t}" for t in recent_sent[-30:]) or "(rien)"
     prompt = f"""Tu filtres l'actualité pour un trader. Profil : {cfg_ai.get('trader_profile', '')}
 
-Note chaque titre de 1 à 10 selon son importance POUR CE TRADER dans les prochaines heures/jours :
-10 = événement majeur qui fait bouger fortement BTC ou tout le marché (décision Fed surprise, guerre, hack d'un grand exchange, faillite systémique)
-8-9 = information importante à connaître immédiatement (chiffre macro clé publié, décision réglementaire majeure, flux exceptionnels, escalade géopolitique)
-5-7 = intéressant mais pas urgent
-1-4 = bruit, opinion, prédiction de prix, contenu promotionnel, analyse sans fait nouveau
-Mets 0 à un titre qui répète un fait déjà présent plus haut dans la liste ou dans les news déjà envoyées.
-"critical": true seulement si la note est 10 ET que ça peut provoquer un mouvement violent dans l'heure.
+{RUBRIC}
 
-News déjà envoyées récemment :
+THÈMES déjà utilisés (réutilise exactement le même libellé si la news en relève ; sinon crée un libellé court, 2 à 4 mots en français) :
+{themes}
+
+News déjà envoyées ces dernières 24 h :
 {already}
 
 Titres à noter :
 {listing}
 
-Réponds UNIQUEMENT avec un tableau JSON, un objet par titre :
-[{{"id": 0, "score": 7, "critical": false, "resume": "résumé factuel en français, 1 phrase", "impact": "pourquoi ça compte pour BTC/le marché, 1 phrase courte"}}]"""
+Réponds UNIQUEMENT avec un tableau JSON compact, un objet par titre, dans l'ordre :
+[{{"id":0,"score":5,"critical":false,"theme":"…","resume":"…","impact":"…"}}]
+"critical" : true seulement pour une note 10 pouvant provoquer un mouvement violent dans l'heure.
+"resume" (1 phrase factuelle en français) et "impact" (pourquoi ça compte pour BTC, 1 phrase courte) : remplis-les SEULEMENT si la note est 8 ou plus, sinon mets "" pour économiser."""
     try:
         r = requests.post(
             "https://api.anthropic.com/v1/messages",
             headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": cfg_ai.get("model", "claude-haiku-5-5"), "max_tokens": 4000,
+            json={"model": cfg_ai.get("model", "claude-haiku-5-5"), "max_tokens": 8000,
                   "messages": [{"role": "user", "content": prompt}]},
-            timeout=90,
+            timeout=120,
         )
         r.raise_for_status()
         text = "".join(b.get("text", "") for b in r.json().get("content", []))
         m = re.search(r"\[.*\]", text, re.S)
-        data = json.loads(m.group(0)) if m else []
-        return {items[int(d["id"])]["key"]: d for d in data if 0 <= int(d.get("id", -1)) < len(items)}
+        data = json.loads(m.group(0)) if m else None
+        if data is None:
+            raise ValueError("réponse IA illisible")
+        out = {items[int(d["id"])]["key"]: d for d in data if 0 <= int(d.get("id", -1)) < len(items)}
+        if len(out) < len(items) * 0.8:
+            raise ValueError(f"réponse IA incomplète ({len(out)}/{len(items)})")
+        return out
     except Exception as exc:  # noqa: BLE001
-        print(f"News: notation IA indisponible ({exc}), passage en mode mots-clés")
+        print(f"News: notation IA indisponible ({exc}), tri de secours")
         return None
 
 
-# ---------------------------------------------------------------- passage
+def _fallback_score(it: dict, crit_kw: list[str]) -> int:
+    """Tri de secours SANS IA : volontairement très strict (seul le critique passe)."""
+    t = it["title"].lower()
+    return 10 if any(c in t for c in crit_kw) else 0
+
+
+# ---------------------------------------------------------------- suivis "toujours envoyer"
 def _send_always(items: list[dict], st: dict, seen: dict, cap: int) -> None:
-    """Suivis "toujours envoyer" : pas de note, pas de filtre, seulement l'anti-doublon."""
     known: list = st.setdefault("always_known", [])
     by_q: dict[str, list[dict]] = {}
     for it in sorted(items, key=lambda x: -x["ts"]):
@@ -132,11 +136,10 @@ def _send_always(items: list[dict], st: dict, seen: dict, cap: int) -> None:
         seen[it["key"]] = time.time()
         q = it["always"]
         if any(jaccard(it["title"], o["title"]) >= 0.5 for o in by_q.get(q, [])):
-            continue  # même info reprise par un autre média
+            continue
         by_q.setdefault(q, []).append(it)
     for q, lst in by_q.items():
         if q.lower() not in known:
-            # sujet tout juste ajouté : on montre seulement la plus récente
             known.append(q.lower())
             lst = lst[:1]
         for it in lst[:cap]:
@@ -146,10 +149,15 @@ def _send_always(items: list[dict], st: dict, seen: dict, cap: int) -> None:
             telegram.send("\n".join(lines))
 
 
+# ---------------------------------------------------------------- passage
 def run(state: dict, cfg: dict, cfg_ai: dict, always: list[str] | None = None) -> None:
     st = state.setdefault("news", {})
     seen: dict = st.setdefault("seen", {})
     recent: list = st.setdefault("recent_sent", [])  # [[ts, titre]]
+    lcfg = cfg.get("learning", {})
+    learning.record_price(state)
+    learning.update_outcomes(state)
+
     items, ok, ko = collect(cfg, always)
     if ok == 0 and ko > 0:
         raise RuntimeError("aucune source de news joignable")
@@ -174,53 +182,101 @@ def run(state: dict, cfg: dict, cfg_ai: dict, always: list[str] | None = None) -
     for it in fresh:
         seen[it["key"]] = time.time()
     if first_run:
-        # 1er passage : on mémorise l'existant sans rien envoyer (évite une avalanche)
         st["initialized"] = True
         print(f"News: initialisation, {len(fresh)} titres mémorisés")
         return
 
     recent[:] = [r for r in recent if time.time() - r[0] < 24 * 3600]
     recent_titles = [r[1] for r in recent]
-
-    # dédoublonnage approximatif (même info reprise par plusieurs médias)
     deduped = []
     for it in fresh:
         if any(jaccard(it["title"], t) >= 0.5 for t in recent_titles + [d["title"] for d in deduped]):
             continue
         deduped.append(it)
-    fresh = deduped[:60]
+    fresh = deduped[:50]
+    if not fresh:
+        return
 
-    ai = _ai_score(fresh, cfg_ai, recent_titles)
+    ai = _ai_score(fresh, cfg_ai, recent_titles, learning.themes_for_prompt(state))
+    _health_ai(st, ai is not None)
+
     scored = []
     for it in fresh:
         is_crit_kw = any(c in it["title"].lower() for c in crit_kw)
         if ai is not None:
             d = ai.get(it["key"], {})
-            score = int(d.get("score", 0))
-            crit = bool(d.get("critical")) or (is_crit_kw and score >= 6)
+            score = int(d.get("score", 0) or 0)
+            crit = bool(d.get("critical")) and score >= 10
+            theme = (d.get("theme") or "Divers").strip()[:40]
             resume, impact = d.get("resume", ""), d.get("impact", "")
         else:
-            score = _keyword_score(it, cfg)
-            crit, resume, impact = is_crit_kw, "", ""
-        if crit:
-            score = max(score, 10)
-        scored.append({**it, "score": score, "critical": crit, "resume": resume, "impact": impact})
+            score = _fallback_score(it, crit_kw)
+            crit, theme, resume, impact = score >= 10, "Divers", "", ""
+        # l'apprentissage corrige la note (jamais pour une news critique)
+        adj, why = (0, "") if crit else learning.adjustment(state, theme, lcfg)
+        scored.append({**it, "raw": score, "score": max(0, min(10, score + adj)), "adj": adj, "why": why,
+                       "critical": crit, "theme": theme, "resume": resume, "impact": impact,
+                       "crit_kw": is_crit_kw})
 
-    selected = [s for s in scored if s["score"] >= cfg.get("min_score", 8) or s["critical"]]
+    dist = Counter(s["raw"] for s in scored)
+    print("News: " + ("IA" if ai is not None else "tri de secours") + f" — {len(scored)} titres notés, "
+          + "notes " + ", ".join(f"{k}:{v}" for k, v in sorted(dist.items(), reverse=True)))
+
+    # quota quotidien (les critiques passent toujours)
+    today = now_local().date().isoformat()
+    day = st.setdefault("day", {})
+    if day.get("date") != today:
+        day.clear()
+        day.update({"date": today, "count": 0})
+    budget = cfg.get("max_per_day", 8) - day["count"]
+
+    selected = [s for s in scored if s["critical"] or s["score"] >= cfg.get("min_score", 8)]
     selected.sort(key=lambda s: (s["critical"], s["score"], s["ts"]), reverse=True)
-    for s in selected[: cfg.get("max_per_run", 4)]:
+    per_theme = day.setdefault("themes", {})
+    sent = 0
+    for s in selected:
+        if sent >= cfg.get("max_per_run", 3):
+            break
+        if not s["critical"]:
+            if budget <= 0:
+                break
+            if per_theme.get(s["theme"], 0) >= cfg.get("max_per_theme_per_day", 2):
+                continue
         head = "🚨 <b>CRITIQUE</b>" if s["critical"] else f"📰 <b>{s['score']}/10</b>"
-        lines = [f"{head} · {esc(s['source'])}"]
-        lines.append(f"<b>{esc(s['resume'] or s['title'])}</b>")
+        lines = [f"{head} · {esc(s['theme'])} · {esc(s['source'])}",
+                 f"<b>{esc(s['resume'] or s['title'])}</b>"]
         if s["impact"]:
             lines.append(f"→ {esc(s['impact'])}")
+        if s["adj"]:
+            lines.append(f"<i>Note {'+' if s['adj'] > 0 else ''}{s['adj']} : {esc(s['why'])}</i>")
         if s["resume"]:
             lines.append(f"<i>{esc(s['title'])}</i>")
         if s["link"]:
             lines.append(f'<a href="{html.escape(s["link"], quote=True)}">Lire</a>')
         telegram.send("\n".join(lines), critical=s["critical"])
         recent.append([time.time(), s["title"]])
+        learning.record_sent(state, s["theme"], s["score"], s["title"])
+        sent += 1
+        if not s["critical"]:
+            budget -= 1
+            day["count"] += 1
+            per_theme[s["theme"]] = per_theme.get(s["theme"], 0) + 1
 
-    # ménage : mémoire des titres vus sur 3 jours
     for k in [k for k, t in seen.items() if time.time() - t > 3 * 24 * 3600]:
         del seen[k]
+
+
+def _health_ai(st: dict, ok: bool) -> None:
+    """Prévient (1 fois par jour max) si l'IA ne répond plus depuis 1 h."""
+    h = st.setdefault("ai_health", {})
+    if ok:
+        if h.get("alerted"):
+            telegram.send("✅ Le tri des news par IA fonctionne à nouveau.")
+        h.clear()
+        return
+    h.setdefault("down_since", time.time())
+    today = now_local().date().isoformat()
+    if time.time() - h["down_since"] > 3600 and h.get("alerted") != today:
+        telegram.send("⚠️ <b>Le tri des news par IA ne répond plus</b> (crédit épuisé ou clé invalide ?).\n"
+                      "En attendant, seules les news critiques sont envoyées. Vérifie console.anthropic.com.")
+        h["alerted"] = today

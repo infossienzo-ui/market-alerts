@@ -60,7 +60,7 @@ etf:
     ETH: 150
   # Alerte aussi si le flux du jour s'écarte de plus de X écarts-types
   # de la moyenne des 30 dernières séances.
-  alert_zscore: 2.0
+  alert_zscore: 2.0        # usage interne ; le message affiche « ×N un jour normal »
   # Alerte si N séances consécutives dans le même sens.
   alert_streak_days: 5
 
@@ -86,21 +86,32 @@ news:
   # Note d'importance minimale pour recevoir une news (1 à 10).
   # 8 = seulement ce qui peut faire bouger le marché.
   min_score: 8
-  max_per_run: 4                  # anti-spam
+  max_per_run: 3                  # anti-rafale
+  max_per_day: 8                  # quota quotidien (les CRITIQUES passent toujours)
+  max_per_theme_per_day: 2        # un même thème au plus 2 fois par jour
   max_age_hours: 3                # ignore les news plus vieilles
+
+  # Apprentissage : un thème qui revient souvent sans faire bouger BTC
+  # plus que d'habitude voit sa note baisser (commande /themes pour voir).
+  learning:
+    min_samples: 4                # nb de news mesurées avant de juger un thème
+    fatigue_after: 3              # -1 si le thème a déjà été envoyé 3 fois en 3 jours
 
   # --- TES SUJETS : ce que tu choisis de suivre ---
   # Chaque ligne = une recherche Google News surveillée en permanence.
   # Ajoute/supprime librement (mots en anglais = plus de résultats).
   my_topics:
-    - "Strait of Hormuz"
-    - "Iran United States"
     - "Federal Reserve Warsh"
     - "bitcoin ETF"
     - "MicroStrategy OR Strategy MSTR bitcoin"
     - "Hyperliquid"
     - "stablecoin regulation"
     - "US inflation OR jobs report OR Treasury yields"
+    - "FOMC OR \"Federal Reserve\" rate decision"
+    - "AI data center financing OR neocloud OR hyperscaler capex"
+    - "Nvidia guidance OR Nvidia earnings OR AI chip export"
+    - "OpenAI OR Anthropic OR xAI funding OR valuation"
+    - "site:coindesk.com"
 
   # --- TES SUIVIS "TOUJOURS ENVOYER" ---
   # Toutes les news sur ces sujets t'arrivent, quelle que soit leur importance
@@ -138,14 +149,14 @@ news:
 
   # Sources générales surveillées (flux RSS)
   feeds:
-    - {name: "Fed",          url: "https://www.federalreserve.gov/feeds/press_all.xml"}
     - {name: "BCE",          url: "https://www.ecb.europa.eu/rss/press.html"}
     - {name: "SEC",          url: "https://www.sec.gov/news/pressreleases.rss"}
-    - {name: "CoinDesk",     url: "https://www.coindesk.com/arc/outboundfeeds/rss/"}
     - {name: "The Block",    url: "https://www.theblock.co/rss.xml"}
     - {name: "Cointelegraph", url: "https://cointelegraph.com/rss"}
     - {name: "Decrypt",      url: "https://decrypt.co/feed"}
     - {name: "CNBC Économie", url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258"}
+    - {name: "CNBC Tech",    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910"}
+    - {name: "TechCrunch IA", url: "https://techcrunch.com/category/artificial-intelligence/feed/"}
 
 # ---------------------------------------------------------------------
 # Tri intelligent des news par IA (optionnel mais fortement conseillé).
@@ -157,6 +168,9 @@ ai:
   # Ton profil, pour que l'IA juge ce qui compte POUR TOI.
   trader_profile: >
     Trader crypto swing (positions de 3 à 10 jours, surtout BTC, aussi ETH/SOL),
-    décisions en Daily/H4/H1. Suit de près : Fed/FOMC, inflation US, liquidité,
-    flux ETF, levier (open interest, funding, liquidations), géopolitique
-    (Moyen-Orient, détroit d'Ormuz), régulation crypto, Strategy/MSTR.
+    décisions en Daily/H4/H1. Ce qui compte pour lui : ce qui fait réellement bouger
+    BTC et les actifs risqués — Fed/FOMC et liquidité, inflation et emploi US,
+    taux, flux ETF, levier (open interest, funding, liquidations), régulation crypto,
+    Strategy/MSTR, et le cycle d'investissement de l'IA (financement des data centers,
+    Nvidia, hyperscalers) parce qu'il pilote le Nasdaq. La géopolitique ne l'intéresse
+    que si elle provoque un choc majeur sur les marchés mondiaux.

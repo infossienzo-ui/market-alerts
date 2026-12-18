@@ -5,7 +5,7 @@ Un bot Telegram qui t'envoie sur ton téléphone :
 | Type | Quand | Exemple |
 |---|---|---|
 | **Agenda macro** | La veille à 20 h, puis ~30 min avant la publication | 🚨 Dans 30 min (14:30) — 🔴 CPI m/m, consensus 0,3 %, précédent 0,2 % |
-| **Flux ETF BTC/ETH** | Dès que Farside publie la séance | 🟢 ETF BTC : +812 M$, moy. 30 séances +52 M$, écart +2,7σ, cumul 5 j… |
+| **Flux ETF BTC/ETH** | Dès que Farside publie la séance | 🟢 ETF BTC : +812 M$ · un jour normal ≈ ±150 M$ → ×5,4 · plus forte entrée depuis le 12/03 |
 | **News filtrées** | En continu (toutes les 5 min) | 🚨 CRITIQUE · un exchange suspend les retraits après un hack |
 | **Vieux BTC** | Dès qu'un seuil est franchi (lecture de chaque bloc) | 🚨 Réveil de vieux BTC — ère Satoshi : 400 BTC sur 6 h, 8 récompenses de 50 BTC, schéma identique → probablement un seul acteur |
 | **Briefing** | Chaque matin à 8 h + dimanche 19 h (semaine à venir) | Agenda du jour + derniers flux ETF |
@@ -77,6 +77,17 @@ Sans clé, les news sont triées par **mots-clés**, ce qui laisse passer du bru
 3. **API Keys → Create Key**, copie la clé et ajoute-la en secret `ANTHROPIC_API_KEY` (étape 4).
 
 Le modèle utilisé est le plus économique (Haiku). Le coût dépend du volume de news ; surveille-le la première semaine dans la console.
+
+---
+
+## Comment les news sont triées
+
+1. **L'IA note chaque titre de 1 à 10** avec un barème strict : 10 = choc systémique (quelques fois par an), 9 = fait qui change le scénario de la semaine (~1 par semaine), 8 = utile aujourd'hui. Une histoire qui dure (ex. Ormuz) ne dépasse pas 5, sauf fait nouveau majeur.
+2. **L'outil apprend de la réaction du marché.** Chaque news envoyée reçoit un thème. L'outil compare le mouvement du BTC dans les 4 h qui suivent à son mouvement habituel sur 4 h. Un thème qui revient sans faire bouger le marché perd 1 à 2 points ; un thème souvent suivi de forts mouvements en gagne 1. Un thème répété 3 fois en 3 jours perd aussi des points (lassitude).
+3. **Quotas** : 8 news par jour au maximum, et 2 par thème. Les news **critiques** passent toujours.
+4. Si l'IA ne répond plus (crédit épuisé, par exemple), tu reçois un ⚠️ et seules les news critiques passent en attendant.
+
+Commande Telegram **/themes** : ce que l'outil a appris (pour chaque thème, le mouvement du BTC après les news par rapport à la normale).
 
 ---
 
