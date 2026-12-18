@@ -33,6 +33,7 @@ RUBRIC = """BARÈME STRICT (note l'impact probable sur BTC et les actifs risqué
 RÈGLES :
 - Une histoire qui dure depuis des jours (ex. tensions Iran / détroit d'Ormuz, guerre commerciale) : les mises à jour, déclarations et menaces valent 5 au plus. 8+ uniquement pour un fait nouveau majeur aux effets directs sur les marchés mondiaux (fermeture effective du détroit, frappe sur des infrastructures pétrolières majeures, entrée en guerre d'une grande puissance).
 - Écosystème de l'IA : il pèse sur le Nasdaq et donc sur BTC. Compte : financement des data centers et des « neoclouds », dépenses d'investissement des hyperscalers, résultats ou prévisions de Nvidia, levées de fonds ou difficultés d'OpenAI / Anthropic / xAI, restrictions sur les puces. Ne compte PAS : lancements de produits, nouveaux modèles, annonces marketing.
+- Ces fréquences sont des ordres de grandeur pour te calibrer, PAS des quotas : note chaque titre sur son seul contenu. Une semaine calme peut n'avoir aucun 9 ni aucun 8.
 - Sois avare : en cas de doute entre deux notes, prends la plus basse."""
 
 
