@@ -28,25 +28,35 @@ AIDE = (
 )
 
 
-def load_watchlist(path: Path) -> list[str]:
+def _norm(x) -> dict:
+    """Un suivi = {nom, recherche}. Une simple chaîne sert aux deux."""
+    if isinstance(x, dict):
+        q = str(x.get("recherche") or x.get("nom") or "").strip()
+        return {"nom": str(x.get("nom") or q).strip(), "recherche": q}
+    return {"nom": str(x).strip(), "recherche": str(x).strip()}
+
+
+def load_watchlist(path: Path) -> list[dict]:
     if not path.exists():
         return []
     data = yaml.safe_load(path.read_text()) or {}
-    return [str(x) for x in data.get("suivis", []) or []]
+    return [w for w in (_norm(x) for x in data.get("suivis", []) or []) if w["recherche"]]
 
 
-def save_watchlist(path: Path, items: list[str]) -> None:
+def save_watchlist(path: Path, items: list[dict]) -> None:
+    out = [w["recherche"] if w["nom"] == w["recherche"] else w for w in items]
     path.write_text(
         "# Tes suivis \"toujours envoyer\" : toutes les news sur ces sujets t'arrivent, sans filtre.\n"
         "# Modifiable ici OU depuis Telegram (/suivre, /retirer, /liste).\n"
-        + yaml.safe_dump({"suivis": items}, allow_unicode=True, sort_keys=False)
+        "# Format : une recherche simple, ou {nom: \"Nom affiché\", recherche: \"requête Google News\"}.\n"
+        + yaml.safe_dump({"suivis": out}, allow_unicode=True, sort_keys=False, width=1000)
     )
 
 
-def _liste(items: list[str]) -> str:
+def _liste(items: list[dict]) -> str:
     if not items:
         return "📌 Aucun suivi pour l'instant. Ajoute-en un avec /suivre <i>sujet</i>."
-    return "📌 <b>Tes suivis</b>\n" + "\n".join(f"{i}. {esc(t)}" for i, t in enumerate(items, 1))
+    return "📌 <b>Tes suivis</b>\n" + "\n".join(f"{i}. {esc(w['nom'])}" for i, w in enumerate(items, 1))
 
 
 def process(state: dict, path: Path) -> bool:
@@ -73,20 +83,20 @@ def process(state: dict, path: Path) -> bool:
         cmd = cmd.split("@")[0].lower()
         arg = arg.strip()
         if cmd == "/suivre" and arg:
-            if arg.lower() in (t.lower() for t in items):
+            if arg.lower() in (w["recherche"].lower() for w in items) or arg.lower() in (w["nom"].lower() for w in items):
                 telegram.send(f"Déjà suivi : {esc(arg)}")
             else:
-                items.append(arg)
+                items.append({"nom": arg, "recherche": arg})
                 changed = True
                 telegram.send(f"✅ Suivi ajouté : <b>{esc(arg)}</b>\n"
                               "Je t'envoie la news la plus récente, puis chaque nouvelle dès qu'elle sort.")
         elif cmd == "/retirer" and arg:
             idx = int(arg) - 1 if arg.isdigit() else next(
-                (i for i, t in enumerate(items) if t.lower() == arg.lower()), -1)
+                (i for i, w in enumerate(items) if arg.lower() in (w["nom"].lower(), w["recherche"].lower())), -1)
             if 0 <= idx < len(items):
                 removed = items.pop(idx)
                 changed = True
-                telegram.send(f"🗑 Suivi retiré : {esc(removed)}")
+                telegram.send(f"🗑 Suivi retiré : {esc(removed['nom'])}")
             else:
                 telegram.send(f"Introuvable. {_liste(items)}")
         elif cmd == "/liste":

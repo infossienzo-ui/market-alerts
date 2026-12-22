@@ -118,8 +118,7 @@ def main() -> None:
         commands.process(state, WATCHLIST)
     except Exception:  # noqa: BLE001
         traceback.print_exc()
-    always = list(dict.fromkeys(
-        [str(t) for t in cfg.get("news", {}).get("always_send", []) or []] + commands.load_watchlist(WATCHLIST)))
+    always = [commands._norm(t) for t in cfg.get("news", {}).get("always_send", []) or []] + commands.load_watchlist(WATCHLIST)
 
     if cfg.get("news", {}).get("enabled", True):
         guarded("news", "News", state, lambda: news.run(state, cfg["news"], cfg.get("ai", {}), always))

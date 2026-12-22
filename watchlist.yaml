@@ -1,5 +1,8 @@
 # Tes suivis "toujours envoyer" : toutes les news sur ces sujets t'arrivent, sans filtre.
 # Modifiable ici OU depuis Telegram (/suivre, /retirer, /liste).
+# Format : une recherche simple, ou {nom: "Nom affiché", recherche: "requête Google News"}.
 suivis:
-- site:anthropic.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin
-- intitle:Anthropic (intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:blockchain OR intitle:stablecoin OR intitle:cryptography OR intitle:encryption OR intitle:quantum OR intitle:zcash OR intitle:ethereum)
+- nom: Anthropic on Crypto · publication officielle
+  recherche: site:anthropic.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin
+- nom: Anthropic on Crypto
+  recherche: intitle:Anthropic (intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:blockchain OR intitle:stablecoin OR intitle:cryptography OR intitle:encryption OR intitle:quantum OR intitle:zcash OR intitle:ethereum)

@@ -38,10 +38,10 @@ RÈGLES :
 
 
 # ---------------------------------------------------------------- collecte
-def collect(cfg: dict, always: list[str] | None = None) -> tuple[list[dict], int, int]:
+def collect(cfg: dict, always: list[dict] | None = None) -> tuple[list[dict], int, int]:
     sources = [(f["name"], f["url"], False, None) for f in cfg.get("feeds", [])]
     sources += [(f"Sujet : {t}", GNEWS.format(q=quote_plus(t)), True, None) for t in cfg.get("my_topics", [])]
-    sources += [(f"Suivi : {t}", GNEWS.format(q=quote_plus(t)), True, t) for t in (always or [])]
+    sources += [(w["nom"], GNEWS.format(q=quote_plus(w["recherche"])), True, w) for w in (always or [])]
     items, ok, ko = [], 0, 0
     max_age = cfg.get("max_age_hours", 3) * 3600
     for name, url, is_topic, always_q in sources:
@@ -65,7 +65,7 @@ def collect(cfg: dict, always: list[str] | None = None) -> tuple[list[dict], int
             items.append({
                 "title": title, "link": e.get("link", ""), "source": name,
                 "topic": is_topic, "official": name in OFFICIAL, "ts": ts, "always": always_q,
-                "key": key_of("always", always_q.lower(), norm_title(title)) if always_q
+                "key": key_of("always", always_q["recherche"].lower(), norm_title(title)) if always_q
                        else key_of(norm_title(title)),
             })
     return items, ok, ko
@@ -128,30 +128,71 @@ def _fallback_score(it: dict, crit_kw: list[str]) -> int:
 
 
 # ---------------------------------------------------------------- suivis "toujours envoyer"
-def _send_always(items: list[dict], st: dict, seen: dict, cap: int) -> None:
+def _translate(titles: list[str], cfg_ai: dict) -> list[str]:
+    """Traduit des titres en français (IA). En cas d'échec, garde l'original."""
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not key or not titles:
+        return titles
+    listing = "\n".join(f"{i}. {t}" for i, t in enumerate(titles))
+    prompt = ("Traduis ces titres d'actualité en français naturel, fidèlement, sans rien ajouter. "
+              "Retire le nom du média en fin de titre (après le dernier « - »). "
+              "Réponds UNIQUEMENT par un tableau JSON de chaînes, dans le même ordre.\n\n" + listing)
+    try:
+        r = requests.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+            json={"model": cfg_ai.get("model", "claude-haiku-5-5"), "max_tokens": 2000,
+                  "messages": [{"role": "user", "content": prompt}]},
+            timeout=60,
+        )
+        r.raise_for_status()
+        text = "".join(b.get("text", "") for b in r.json().get("content", []))
+        out = json.loads(re.search(r"\[.*\]", text, re.S).group(0))
+        if len(out) == len(titles) and all(isinstance(x, str) and x.strip() for x in out):
+            return out
+    except Exception as exc:  # noqa: BLE001
+        print(f"News: traduction indisponible ({exc})")
+    return titles
+
+
+def _media(title: str) -> str:
+    return title.rsplit(" - ", 1)[1].strip() if " - " in title else ""
+
+
+def _send_always(items: list[dict], st: dict, seen: dict, cap: int, cfg_ai: dict) -> None:
+    """Suivis "toujours envoyer" : pas de note, pas de filtre, seulement l'anti-doublon."""
     known: list = st.setdefault("always_known", [])
     by_q: dict[str, list[dict]] = {}
+    names: dict[str, str] = {}
     for it in sorted(items, key=lambda x: -x["ts"]):
         if it["key"] in seen:
             continue
         seen[it["key"]] = time.time()
-        q = it["always"]
+        q = it["always"]["recherche"]
+        names[q] = it["always"]["nom"]
         if any(jaccard(it["title"], o["title"]) >= 0.5 for o in by_q.get(q, [])):
             continue
         by_q.setdefault(q, []).append(it)
+    to_send = []
     for q, lst in by_q.items():
-        if q.lower() not in known:
+        if q.lower() not in known:  # suivi tout juste ajouté : seulement la plus récente
             known.append(q.lower())
             lst = lst[:1]
-        for it in lst[:cap]:
-            lines = [f"📌 <b>Suivi : {esc(q)}</b>", f"<b>{esc(it['title'])}</b>"]
-            if it["link"]:
-                lines.append(f'<a href="{html.escape(it["link"], quote=True)}">Lire</a>')
-            telegram.send("\n".join(lines))
+        to_send += [(q, it) for it in lst[:cap]]
+    fr = _translate([it["title"] for _, it in to_send], cfg_ai)
+    for (q, it), titre in zip(to_send, fr):
+        media = _media(it["title"])
+        lines = [f"📌 <b>{esc(names[q])}</b>" + (f" · {esc(media)}" if media else ""),
+                 f"<b>{esc(titre)}</b>"]
+        if titre != it["title"]:
+            lines.append(f"<i>{esc(it['title'])}</i>")
+        if it["link"]:
+            lines.append(f'<a href="{html.escape(it["link"], quote=True)}">Lire</a>')
+        telegram.send("\n".join(lines))
 
 
 # ---------------------------------------------------------------- passage
-def run(state: dict, cfg: dict, cfg_ai: dict, always: list[str] | None = None) -> None:
+def run(state: dict, cfg: dict, cfg_ai: dict, always: list[dict] | None = None) -> None:
     st = state.setdefault("news", {})
     seen: dict = st.setdefault("seen", {})
     recent: list = st.setdefault("recent_sent", [])  # [[ts, titre]]
@@ -163,7 +204,7 @@ def run(state: dict, cfg: dict, cfg_ai: dict, always: list[str] | None = None) -
     if ok == 0 and ko > 0:
         raise RuntimeError("aucune source de news joignable")
 
-    _send_always([i for i in items if i["always"]], st, seen, cfg.get("always_max_per_topic", 3))
+    _send_always([i for i in items if i["always"]], st, seen, cfg.get("always_max_per_topic", 3), cfg_ai)
     items = [i for i in items if not i["always"]]
 
     mute = [m.lower() for m in cfg.get("mute_keywords", [])]
