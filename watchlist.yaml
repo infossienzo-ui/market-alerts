@@ -1,3 +1,5 @@
 # Tes suivis "toujours envoyer" : toutes les news sur ces sujets t'arrivent, sans filtre.
 # Modifiable ici OU depuis Telegram (/suivre, /retirer, /liste).
-suivis: []
+suivis:
+- site:anthropic.com crypto OR cryptocurrency OR cryptography OR encryption OR blockchain OR bitcoin OR "post-quantum"
+- Anthropic (crypto OR cryptocurrency OR bitcoin OR blockchain OR stablecoin OR cryptography OR encryption OR "post-quantum")
