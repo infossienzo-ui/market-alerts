@@ -2,4 +2,4 @@
 # Modifiable ici OU depuis Telegram (/suivre, /retirer, /liste).
 suivis:
 - site:anthropic.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin
-- Anthropic (crypto OR cryptocurrency OR bitcoin OR blockchain OR stablecoin OR cryptography OR encryption OR "post-quantum")
+- intitle:Anthropic (intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:blockchain OR intitle:stablecoin OR intitle:cryptography OR intitle:encryption OR intitle:quantum OR intitle:zcash OR intitle:ethereum)
