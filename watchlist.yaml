@@ -1,8 +1,38 @@
 # Tes suivis "toujours envoyer" : toutes les news sur ces sujets t'arrivent, sans filtre.
 # Modifiable ici OU depuis Telegram (/suivre, /retirer, /liste).
-# Format : une recherche simple, ou {nom: "Nom affiché", recherche: "requête Google News"}.
+# Format : une recherche simple, ou {nom: "Nom affiché", recherche: "requête Google News", frequence_min: 30}.
 suivis:
 - nom: Anthropic on Crypto · publication officielle
   recherche: site:anthropic.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin
 - nom: Anthropic on Crypto
   recherche: intitle:Anthropic (intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:blockchain OR intitle:stablecoin OR intitle:cryptography OR intitle:encryption OR intitle:quantum OR intitle:zcash OR intitle:ethereum)
+- nom: OpenAI on Crypto · publication officielle
+  recherche: site:openai.com -site:community.openai.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin
+  frequence_min: 30
+- nom: DeepSeek on Crypto · publication officielle
+  recherche: site:deepseek.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin OR intitle:加密 OR intitle:比特币 OR intitle:区块链 OR intitle:量子 OR intitle:稳定币
+  frequence_min: 30
+- nom: Qwen · Alibaba on Crypto · publication officielle
+  recherche: site:qwen.ai intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin OR intitle:加密 OR intitle:比特币 OR intitle:区块链 OR intitle:量子 OR intitle:稳定币
+  frequence_min: 30
+- nom: Kimi · Moonshot on Crypto · publication officielle
+  recherche: site:moonshot.ai intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin OR intitle:加密 OR intitle:比特币 OR intitle:区块链 OR intitle:量子 OR intitle:稳定币
+  frequence_min: 30
+- nom: GLM · Zhipu on Crypto · publication officielle
+  recherche: site:z.ai intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin OR intitle:加密 OR intitle:比特币 OR intitle:区块链 OR intitle:量子 OR intitle:稳定币
+  frequence_min: 30
+- nom: MiniMax on Crypto · publication officielle
+  recherche: site:minimax.io intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin OR intitle:加密 OR intitle:比特币 OR intitle:区块链 OR intitle:量子 OR intitle:稳定币
+  frequence_min: 30
+- nom: Seed · ByteDance on Crypto · publication officielle
+  recherche: site:seed.bytedance.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin OR intitle:加密 OR intitle:比特币 OR intitle:区块链 OR intitle:量子 OR intitle:稳定币
+  frequence_min: 30
+- nom: ERNIE · Baidu on Crypto · publication officielle
+  recherche: site:ernie.baidu.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin OR intitle:加密 OR intitle:比特币 OR intitle:区块链 OR intitle:量子 OR intitle:稳定币
+  frequence_min: 30
+- nom: Hunyuan · Tencent on Crypto · publication officielle
+  recherche: site:hunyuan.tencent.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin OR intitle:加密 OR intitle:比特币 OR intitle:区块链 OR intitle:量子 OR intitle:稳定币
+  frequence_min: 30
+- nom: StepFun on Crypto · publication officielle
+  recherche: site:stepfun.com intitle:cryptography OR intitle:crypto OR intitle:cryptocurrency OR intitle:bitcoin OR intitle:quantum OR intitle:encryption OR intitle:blockchain OR intitle:stablecoin OR intitle:加密 OR intitle:比特币 OR intitle:区块链 OR intitle:量子 OR intitle:稳定币
+  frequence_min: 30

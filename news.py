@@ -200,7 +200,16 @@ def run(state: dict, cfg: dict, cfg_ai: dict, always: list[dict] | None = None) 
     learning.record_price(state)
     learning.update_outcomes(state)
 
-    items, ok, ko = collect(cfg, always)
+    # suivis "lents" (frequence_min) : vérifiés moins souvent, pour ménager Google News
+    last_check: dict = st.setdefault("always_last_check", {})
+    due = []
+    for w in always or []:
+        f = w.get("frequence_min")
+        if f and time.time() - last_check.get(w["recherche"], 0) < f * 60:
+            continue
+        last_check[w["recherche"]] = time.time()
+        due.append(w)
+    items, ok, ko = collect(cfg, due)
     if ok == 0 and ko > 0:
         raise RuntimeError("aucune source de news joignable")
 
