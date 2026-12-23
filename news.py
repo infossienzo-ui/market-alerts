@@ -38,9 +38,10 @@ RÈGLES :
 
 
 # ---------------------------------------------------------------- collecte
-def collect(cfg: dict, always: list[dict] | None = None) -> tuple[list[dict], int, int]:
+def collect(cfg: dict, always: list[dict] | None = None, topics: list[str] | None = None) -> tuple[list[dict], int, int]:
     sources = [(f["name"], f["url"], False, None) for f in cfg.get("feeds", [])]
-    sources += [(f"Sujet : {t}", GNEWS.format(q=quote_plus(t)), True, None) for t in cfg.get("my_topics", [])]
+    topics = cfg.get("my_topics", []) if topics is None else topics
+    sources += [(f"Sujet : {t}", GNEWS.format(q=quote_plus(t)), True, None) for t in topics]
     sources += [(w["nom"], GNEWS.format(q=quote_plus(w["recherche"])), True, w) for w in (always or [])]
     items, ok, ko = [], 0, 0
     max_age = cfg.get("max_age_hours", 3) * 3600
@@ -229,7 +230,14 @@ def run(state: dict, cfg: dict, cfg_ai: dict, always: list[dict] | None = None) 
             continue
         last_check[w["recherche"]] = time.time()
         due.append(w)
-    items, ok, ko = collect(cfg, due)
+    # sujets Google News : chacun vérifié toutes les N min (étalé), pour éviter les refus (429)
+    every = cfg.get("topics_every_min", 15) * 60
+    topic_last: dict = st.setdefault("topic_last_check", {})
+    topics = sorted(cfg.get("my_topics", []), key=lambda t: topic_last.get(t, 0))
+    topics = [t for t in topics if time.time() - topic_last.get(t, 0) >= every][: cfg.get("topics_per_run", 4)]
+    for t in topics:
+        topic_last[t] = time.time()
+    items, ok, ko = collect(cfg, due, topics)
     if ok == 0 and ko > 0:
         raise RuntimeError("aucune source de news joignable")
 

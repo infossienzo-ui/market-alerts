@@ -36,8 +36,14 @@ def _get(path: str, params: dict | None = None):
     return r.json()
 
 
-def _repos(org: str) -> list[dict]:
-    return _get(f"/orgs/{org}/repos", {"type": "public", "sort": "pushed", "per_page": 100})
+def _repos(owner: str) -> list[dict]:
+    """Organisation GitHub, ou compte utilisateur si ce n'en est pas une."""
+    try:
+        return _get(f"/orgs/{owner}/repos", {"type": "public", "sort": "pushed", "per_page": 100})
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 404:
+            return _get(f"/users/{owner}/repos", {"type": "owner", "sort": "pushed", "per_page": 100})
+        raise
 
 
 def _is_crypto(repo: dict) -> bool:

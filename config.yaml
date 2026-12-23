@@ -90,6 +90,8 @@ news:
   max_per_day: 8                  # quota quotidien (les CRITIQUES passent toujours)
   max_per_theme_per_day: 2        # un même thème au plus 2 fois par jour
   max_age_hours: 3                # ignore les news plus vieilles
+  topics_every_min: 15            # chaque sujet Google News vérifié toutes les 15 min
+  topics_per_run: 4               # au plus 4 sujets par passage (évite les refus de Google)
 
   # Apprentissage : un thème qui revient souvent sans faire bouger BTC
   # plus que d'habitude voit sa note baisser (commande /themes pour voir).
