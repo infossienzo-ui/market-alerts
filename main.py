@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-import commands, etf, macro, news, oldcoins, telegram
+import commands, etf, github_watch, macro, news, oldcoins, telegram
 from utils import esc, fmt_day, now_local, set_tz
 
 ROOT = Path(__file__).parent
@@ -122,6 +122,9 @@ def main() -> None:
 
     if cfg.get("news", {}).get("enabled", True):
         guarded("news", "News", state, lambda: news.run(state, cfg["news"], cfg.get("ai", {}), always))
+    if cfg.get("github_watch", {}).get("enabled", True):
+        guarded("github_watch", "GitHub Anthropic", state,
+                lambda: github_watch.run(state, cfg.get("github_watch", {}), cfg.get("ai", {})))
     try:
         briefings(state, cfg)
     except Exception:  # noqa: BLE001

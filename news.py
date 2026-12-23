@@ -179,8 +179,28 @@ def _send_always(items: list[dict], st: dict, seen: dict, cap: int, cfg_ai: dict
             known.append(q.lower())
             lst = lst[:1]
         to_send += [(q, it) for it in lst[:cap]]
-    fr = _translate([it["title"] for _, it in to_send], cfg_ai)
-    for (q, it), titre in zip(to_send, fr):
+    # suivis avec note_min : notés par l'IA, envoyés seulement s'ils atteignent la note
+    gated = [(q, it) for q, it in to_send if it["always"].get("note_min")]
+    plain = [(q, it) for q, it in to_send if not it["always"].get("note_min")]
+    if gated:
+        ai = _ai_score([it for _, it in gated], cfg_ai, [], "(suivi officiel)")
+        if ai is None:  # sans IA, prudence : rien
+            gated = []
+        for q, it in gated:
+            d = ai.get(it["key"], {})
+            sc = int(d.get("score", 0) or 0)
+            print(f"Suivi {names[q]} : {sc}/10 — {it['title'][:80]}")
+            if sc < it["always"]["note_min"]:
+                continue
+            lines = [f"📌 <b>{esc(names[q])}</b> · {sc}/10", f"<b>{esc(d.get('resume') or it['title'])}</b>"]
+            if d.get("impact"):
+                lines.append(f"→ {esc(d['impact'])}")
+            lines.append(f"<i>{esc(it['title'])}</i>")
+            if it["link"]:
+                lines.append(f'<a href="{html.escape(it["link"], quote=True)}">Lire</a>')
+            telegram.send("\n".join(lines), critical=sc >= 10)
+    fr = _translate([it["title"] for _, it in plain], cfg_ai)
+    for (q, it), titre in zip(plain, fr):
         media = _media(it["title"])
         lines = [f"📌 <b>{esc(names[q])}</b>" + (f" · {esc(media)}" if media else ""),
                  f"<b>{esc(titre)}</b>"]

@@ -159,6 +159,17 @@ news:
     - {name: "TechCrunch IA", url: "https://techcrunch.com/category/artificial-intelligence/feed/"}
 
 # ---------------------------------------------------------------------
+# 4) GITHUB D'ANTHROPIC (publications crypto / cryptographie)
+# Nouveaux dépôts + mises à jour des dépôts liés à la crypto, notés par
+# l'IA : envoyés seulement à partir de note_min.
+# ---------------------------------------------------------------------
+github_watch:
+  enabled: true
+  orgs: [anthropics, anthropiclabs]
+  frequence_min: 30
+  note_min: 8
+
+# ---------------------------------------------------------------------
 # Tri intelligent des news par IA (optionnel mais fortement conseillé).
 # Actif seulement si le secret ANTHROPIC_API_KEY existe sur GitHub.
 # Sans clé : tri par mots-clés (plus bruyant).

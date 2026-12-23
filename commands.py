@@ -35,6 +35,8 @@ def _norm(x) -> dict:
         w = {"nom": str(x.get("nom") or q).strip(), "recherche": q}
         if x.get("frequence_min"):
             w["frequence_min"] = int(x["frequence_min"])
+        if x.get("note_min"):
+            w["note_min"] = int(x["note_min"])
         return w
     return {"nom": str(x).strip(), "recherche": str(x).strip()}
 
@@ -47,7 +49,7 @@ def load_watchlist(path: Path) -> list[dict]:
 
 
 def save_watchlist(path: Path, items: list[dict]) -> None:
-    out = [w["recherche"] if (w["nom"] == w["recherche"] and not w.get("frequence_min")) else w for w in items]
+    out = [w["recherche"] if (w["nom"] == w["recherche"] and not w.get("frequence_min") and not w.get("note_min")) else w for w in items]
     path.write_text(
         "# Tes suivis \"toujours envoyer\" : toutes les news sur ces sujets t'arrivent, sans filtre.\n"
         "# Modifiable ici OU depuis Telegram (/suivre, /retirer, /liste).\n"
