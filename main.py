@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-import commands, etf, github_watch, macro, news, oldcoins, telegram
+import commands, etf, github_watch, macro, macro_results, news, oldcoins, telegram
 from utils import esc, fmt_day, now_local, set_tz
 
 ROOT = Path(__file__).parent
@@ -109,6 +109,8 @@ def main() -> None:
 
     if cfg.get("macro", {}).get("enabled", True):
         guarded("macro", "Agenda macro (ForexFactory)", state, lambda: macro.run(state, cfg["macro"]))
+        guarded("macro_results", "Résultats macro publiés", state,
+                lambda: macro_results.run(state, cfg["macro"], cfg.get("ai", {})))
     if cfg.get("etf", {}).get("enabled", True):
         guarded("etf", "Flux ETF (Farside)", state, lambda: etf.run(state, cfg["etf"]))
     if cfg.get("oldcoins", {}).get("enabled", True):

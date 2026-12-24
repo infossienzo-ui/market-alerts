@@ -141,7 +141,7 @@ Pour modifier : ouvre `config.yaml` sur GitHub → icône crayon ✏️ → modi
 ## Limites à connaître
 
 - **Horaires approximatifs.** GitHub lance les tâches toutes les 5 min, mais avec parfois 5 à 15 min de retard aux heures chargées. Le rappel « 30 min avant » peut donc arriver entre ~15 et ~45 min avant. Pour de la précision à la seconde (alertes de prix, liquidations), il faudra un petit serveur : c'est prévu pour la V2.
-- **Le chiffre publié (CPI réel vs consensus) n'est pas encore envoyé** par l'agenda : le calendrier gratuit utilisé ne fournit pas les résultats. En pratique, la news du chiffre (« US CPI rises 0.4%… ») remonte via le filtre de news.
+- **Résultats publiés** : après chaque chiffre suivi (CPI, PCE, NFP, chômage, PIB, Fed…), l'outil cherche la valeur publiée dans les dépêches (Google News) pendant 2 h, et te l'envoie comparée au consensus et au chiffre précédent, avec une lecture pour BTC. Une valeur aberrante est rejetée. Délai habituel : 5 à 20 min après la publication.
 - **Farside** peut parfois bloquer les accès automatiques. Si une source ne répond plus pendant 3 h, tu reçois un message ⚠️ (une fois par jour max), puis ✅ quand elle revient.
 - Si tu ne touches pas au dépôt pendant longtemps, l'outil fait lui-même un petit commit tous les 30 jours pour que GitHub ne le mette pas en pause.
 

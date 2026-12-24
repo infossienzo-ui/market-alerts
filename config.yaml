@@ -34,6 +34,7 @@ macro:
   remind_evening_before: true    # rappel la veille au soir
   evening_hour: 20
   remind_minutes_before: 30      # rappel avant publication
+  result_window_min: 120         # cherche le chiffre publié jusqu'à 2 h après la sortie
   # Ces events sont TOUJOURS signalés (même si filtrés ci-dessus)
   # et arrivent en mode CRITIQUE (avec son, même la nuit).
   critical_events:
